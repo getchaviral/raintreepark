@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rain Tree Park live dashboard</title>
+<meta name="claude:search" content="A working demo of a role-based township management platform for a large residential community, with simulated live data. People sign in as a resident, block representative, office staff member, service technician, committee member or vendor and each sees only what their role allows: maintenance invoices and payments, service requests, an audit log, or a vendor's own orders. A WhatsApp-style phone panel lets a presenter act as a resident and watch each action land on the right dashboards.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg2:light-dark(#f4f6f4,#0e1116);--ink:light-dark(#14211b,#e7ece9);--mut:light-dark(#5b6762,#9aa7a1);--line:light-dark(#e1e6e2,#26303a);--g:#0f3d2e;--g2:light-dark(#1f6b4a,#57b884);--leaf:#3fa34d;--amb:#e39b1b;--red:light-dark(#c8402f,#ff7a68);--blue:light-dark(#1a62c9,#7fb1ff);--card:light-dark(#fff,#161c23);--wa:light-dark(#ece5d8,#0b141a);--out:light-dark(#d9f6c8,#005c4b);--in:light-dark(#fff,#1f2c34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg2);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+header{background:var(--g);color:#fff;padding:12px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.mk{width:40px;height:40px;border-radius:11px;background:#fff;display:grid;place-items:center;flex:none}
+.brand b{font-size:19px;font-weight:800;display:block;line-height:1.1}.brand small{opacity:.75;font-size:13px}
+.live{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;background:rgba(255,255,255,.1);padding:7px 12px;border-radius:30px}
+.dot{width:9px;height:9px;border-radius:50%;background:#5ee07a;animation:pulse 1.6s infinite}.dot.off{background:#9aa;animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(94,224,122,0)}0%{box-shadow:0 0 0 0 rgba(94,224,122,.7)}}
+.me{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:5px 6px 5px 12px;font-size:14px}
+.me b{display:block;line-height:1.2}.me small{opacity:.8;font-size:12.5px}
+.hb{background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:7px 12px;min-height:40px;font-weight:600}
+.hb.on{background:var(--amb);border-color:var(--amb);color:#14211b}
+nav{background:var(--card);border-bottom:1px solid var(--line);padding:0 clamp(16px,3vw,32px);display:flex;gap:4px;overflow-x:auto}
+nav:empty{display:none}
+nav a{flex:none;padding:14px 14px 12px;color:var(--mut);font-weight:600;text-decoration:none;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--leaf)}
+.banner{background:light-dark(#fff4dc,#3a2c0c);color:light-dark(#7a4d00,#ffd48a);padding:10px clamp(16px,3vw,32px);font-weight:600;font-size:14px}
+.banner:empty{display:none}
+</style>
+<header>
+ <div class="brand"><div class="mk"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="10" r="8" fill="#3fa34d"/><circle cx="8" cy="12" r="5" fill="#1f6b4a"/><circle cx="18" cy="12" r="5" fill="#2f8a52"/><rect x="11.5" y="15" width="3" height="9" rx="1" fill="#6b4a2b"/></svg></div><div><b>Rain Tree Park · Township Control</b><small>Malaysian Township, Hyderabad</small></div></div>
+ <div class="live"><span class="dot" id="dot"></span><span id="clock">Live</span></div>
+ <button class="hb on" id="simBtn" aria-pressed="true">Simulation: on</button>
+ <button class="hb" id="phoneBtn">WhatsApp demo</button>
+ <div class="me" id="me" hidden><div><b id="meName"></b><small id="meRole"></small></div><button class="hb" id="outBtn">Switch user</button></div>
+</header>
+<nav id="tabs"></nav>
+<div class="banner" id="banner"></div>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:20px clamp(16px,3vw,32px) 40px;max-width:1640px;margin:auto}
+@media(min-width:1240px){.app{grid-template-columns:minmax(0,1fr) 370px}}
+h1{font-size:clamp(24px,2.6vw,34px);line-height:1.1;margin:4px 0 4px;font-weight:800;letter-spacing:-.01em}
+.lede{color:var(--mut);margin:0 0 18px;max-width:900px}
+.sample{font-size:13px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi span{display:block;font-size:13px;color:var(--mut)}
+.kpi b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi em{font-style:normal;font-size:13px;color:var(--g2);font-weight:600}.kpi.hl b{color:var(--g2)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font-size:17px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card h2 small{font-weight:500;color:var(--mut);font-size:13px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.bar i{display:block;height:12px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--leaf);border-radius:7px;transition:width .6s}
+.bar em{font-style:normal;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.feed{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto}
+.feed li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.new{animation:flash 2.8s}
+@keyframes flash{0%{background:light-dark(#fff1cf,#3a2c0c)}100%{background:transparent}}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;white-space:nowrap;background:light-dark(#e7f4ea,#173726);color:var(--g2)}
+.tag.sr{background:light-dark(#e3eefb,#14253d);color:var(--blue)}.tag.sys{background:light-dark(#efeaf7,#2a2238);color:light-dark(#6b4fa0,#c8b2f0)}.tag.or{background:light-dark(#fdf0d8,#3a2c0c);color:light-dark(#9a6200,#ffcf7a)}
+.feed small{color:var(--mut);font-variant-numeric:tabular-nums}
+.chart{width:100%;height:190px;display:block}.chart text{fill:var(--mut);font-size:11px}
+.priv{border-color:light-dark(#cfe3d5,#24483a);background:light-dark(#f3faf5,#122119)}.priv p{margin:0;color:var(--mut)}
+</style>
+<main class="app">
+<div id="view"></div>
+
+<style>
+aside{position:relative}
+@media(max-width:1239px){aside{display:none;position:fixed;inset:auto 12px 12px auto;z-index:20;width:min(370px,calc(100vw - 24px))}aside.open{display:block}}
+.phone{background:#101614;border-radius:40px;padding:10px;box-shadow:0 20px 44px rgba(0,0,0,.25);position:sticky;top:16px}
+.scr{border-radius:31px;overflow:hidden;background:var(--wa);display:flex;flex-direction:column;height:min(760px,calc(100vh - 60px))}
+.pt{background:#0f3d2e;color:#fff;padding:16px 14px 10px;display:flex;gap:10px;align-items:center}
+.pt .av{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.pt b{display:flex;gap:6px;align-items:center;font-size:15px}.pt small{font-size:12px;opacity:.8;display:block}
+.vt{width:15px;height:15px;border-radius:50%;background:#2fb45a;display:inline-grid;place-items:center;font-size:10px}
+.who{background:light-dark(#fff,#111b21);padding:8px 10px;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
+.who select{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card);font-size:16px}
+.who button{border:0;background:none;color:var(--g2);font-weight:700;padding:6px}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:7px}
+.m{max-width:86%;padding:8px 11px;border-radius:11px;font-size:14.5px;line-height:1.38;background:var(--in);align-self:flex-start;box-shadow:0 1px 1px rgba(0,0,0,.08);overflow-wrap:anywhere}
+.m.mine{background:var(--out);align-self:flex-end}.m small{display:block;color:var(--mut);font-size:12.5px}.m .id{font-weight:700;color:var(--g2)}
+.btns{display:flex;flex-direction:column;margin:8px -11px -8px;border-top:1px solid var(--line)}
+.btns button{border:0;border-bottom:1px solid var(--line);background:none;color:var(--blue);font-weight:600;padding:9px;min-height:40px;font-size:14.5px}
+.btns button:last-child{border-bottom:0}.btns button:disabled{color:var(--mut);cursor:default}
+.typing{display:flex;gap:4px;padding:11px 13px}.typing i{width:7px;height:7px;border-radius:50%;background:#9aa5a0;animation:bl 1s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes bl{50%{opacity:.3}}
+.cin{display:flex;gap:8px;padding:8px 10px 12px}.cin input{flex:1;border:0;border-radius:22px;padding:10px 14px;background:var(--in);font-size:16px}
+.cin button{width:44px;height:44px;border-radius:50%;border:0;background:#1f6b4a;color:#fff;font-weight:700}
+.hint{font-size:12.5px;color:var(--mut);text-align:center;margin:10px 0 0}
+</style>
+<aside id="aside"><div class="phone"><div class="scr">
+ <div class="pt"><div class="av"><svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="10" r="8" fill="#3fa34d"/><circle cx="8" cy="12" r="5" fill="#1f6b4a"/><circle cx="18" cy="12" r="5" fill="#2f8a52"/><rect x="11.5" y="15" width="3" height="9" rx="1" fill="#6b4a2b"/></svg></div><div><b>Rain Tree Park <span class="vt">✓</span></b><small>Official business account</small></div></div>
+ <div class="who"><span>As</span><select id="who" aria-label="Choose resident"></select><button id="clr">Restart</button></div>
+ <div class="msgs" id="msgs" aria-live="polite"></div>
+ <form class="cin" id="cin"><input id="cmsg" placeholder="Type Hi to start" autocomplete="off" aria-label="Message"><button aria-label="Send">➤</button></form>
+</div></div><p class="hint">Residents, block representatives, service staff and committee members all use WhatsApp. Pick who you are, then type Hi.</p></aside>
+</main>
+
+<style>
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.toolbar input,.toolbar select,.f select,.f input{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;min-height:44px;font-size:16px}
+.toolbar input{flex:1 1 220px}
+.btn{border:1.5px solid var(--g2);background:var(--card);color:var(--g2);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700;font-size:14px}
+.btn.solid{background:var(--g2);color:light-dark(#fff,#0e1116)}.btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
+.btn.warn{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--mut);font-weight:600;font-size:13px;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+td select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 8px;min-height:34px;font-size:14px}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;background:light-dark(#e7f4ea,#173726);color:var(--g2)}
+.pill.w{background:light-dark(#fdf0d8,#3a2c0c);color:light-dark(#9a6200,#ffcf7a)}.pill.r{background:light-dark(#fbe3e0,#3d1814);color:var(--red)}.pill.b{background:light-dark(#e3eefb,#14253d);color:var(--blue)}.pill.g{background:var(--line);color:var(--mut)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px;color:var(--mut)}
+.vend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-bottom:16px}
+.rep{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rep b{display:block}.rep small{color:var(--mut)}.rep div:last-child{display:flex;gap:8px}
+.f{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.f input{flex:1 1 220px}
+.inv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.inv>div:first-child{display:flex;flex-direction:column;gap:6px;align-items:flex-start}@media(max-width:700px){.inv{grid-template-columns:minmax(0,1fr)}}
+.inv b.amt{font-size:40px;font-weight:800;letter-spacing:-.02em;display:block;line-height:1.1}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--g);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.25);z-index:50;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1}
+/* sign-in */
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:18px 0}
+.role{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:16px;min-height:112px}
+.role b{display:block;font-size:18px}.role span{display:block;color:var(--mut);font-size:14px;margin-top:2px}.role em{display:block;font-style:normal;font-weight:700;color:var(--g2);font-size:13px;margin-top:8px}
+.role.on{border-color:var(--g2);box-shadow:0 0 0 3px light-dark(#d8efdf,#173726)}
+.accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.acct{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px}
+.acct b{display:block}.acct small{color:var(--mut)}
+.acct:hover{border-color:var(--g2)}
+.mx td,.mx th{text-align:center}.mx td:first-child,.mx th:first-child{text-align:left}
+.yes{color:var(--g2);font-weight:700}.no{color:var(--mut)}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const big=n=>n>=1e7?'₹'+(n/1e7).toFixed(2)+' Cr':'₹'+(n/1e5).toFixed(1)+' L';
+const num=n=>Math.round(n).toLocaleString('en-IN');
+const hm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+const dt=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' hr ago':Math.floor(s/86400)+' d ago'};
+const QTR='Q4 FY 2026-27 (Jan–Mar 2027)',DUE='15 Jan 2027';
+const NB=37,TRADES=['Electrician','Plumber','Carpenter','Housekeeping','Civil','Painting'];
+const DESCS={Electrician:['Bedroom switchboard sparking','Geyser not heating','Balcony light not working'],Plumber:['Kitchen sink leaking','Low water pressure in bathroom','Flush tank overflowing'],Carpenter:['Wardrobe door hinge broken','Main door lock stuck','Kitchen cabinet shutter loose'],Housekeeping:['Corridor cleaning needed','Garbage not collected','Staircase cleaning'],Civil:['Seepage on bedroom wall','Balcony tile cracked','Ceiling plaster peeling'],Painting:['Touch-up after seepage repair','Grille repainting','Door frame repainting']};
+const VENDORS=[{n:'Cafeteria',h:'Daily 7 AM–10 PM',open:true,items:[['Breakfast combo (2 idli, dosa, coffee)',175,1],['South Indian thali',220,1],['Filter coffee × 2',50,1]]},{n:'Fruit & vegetables',h:'Sat 7–11 AM',open:false,items:[['Weekly veg basket',450,1],['Seasonal fruit box',380,1],['Leafy greens bundle',120,1]]},{n:'Dairy & bakery',h:'Daily 6–9 AM',open:true,items:[['Milk 1 L + bread',95,1],['Curd 500 g',45,1],['Fresh cake slice × 2',160,1]]},{n:'Laundry',h:'Pickup Wed & Sat',open:true,items:[['Wash & iron (10 pcs)',180,1],['Dry clean saree',250,1],['Bedsheet set wash',120,1]]}];
+const SRST=['Logged','Assigned','In progress','Completed','Closed'],ORST=['New','Accepted','Preparing','Out for delivery','Delivered','Rejected'];
+const FN=['Aarav','Vivaan','Aditya','Arjun','Sai','Rohan','Nikhil','Rahul','Vikram','Harsha','Imran','Joseph','Ajay','Varun','Ananya','Kavya','Meera','Neha','Swathi','Harini','Deepa','Ritu','Sana','Bhavana','Nandini','Tanvi'];
+const LN=['Sharma','Reddy','Rao','Kumar','Varma','Shaikh','Iyer','Nair','Gupta','Patel','Krishnan','Naidu','Menon','Joshi','Khan','Das','Chowdary','Mehta'];
+let seed=20261219;const R=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;const pick=a=>a[Math.floor(R()*a.length)];
+const MODES=[['UPI',.74],['Net banking',.88],['Cheque (office)',.96],['Card',1]];const mode=()=>{const x=R();return MODES.find(m=>x<=m[1])[0]};
+const WA_ROLES=['resident','br','tech','ec'],ROLES={resident:['Residents','Pay maintenance, request services, order from vendors','1,742 flats · 10 demo logins'],br:['Block representatives','Their block’s residents, maintenance and service requests','37 representatives'],office:['Office team','Admin: all maintenance and service requests','10 staff'],tech:['Service personnel','Their assigned jobs, with status updates','10 technicians'],ec:['Executive Committee','View everything except orders, plus reports and the audit log','7 members'],vendor:['Vendors','Their own orders, catalogue and sales','4 vendors']};
+
+function build(){
+ const now=Date.now(),S={v:4,flats:[],payments:[],srs:[],orders:[],feed:[],audit:[],today:[],jobs:[],seq:{pas:77232,sr:24130,cf:3391},sim:true,start:now,user:null,chat:{r:'resident',id:'B7-704',flat:'B7-704',msgs:[]}};
+ for(let b=1;b<=NB;b++){const n=b<=3?48:47;for(let i=0;i<n;i++){const fl=1+Math.floor(i/4),un=i%4+1,id=`B${b}-${fl}${String(un).padStart(2,'0')}`,sq=1150+Math.floor(R()*250)*5;
+  S.flats.push({id,b:'B'+b,name:pick(FN)+' '+pick(LN),type:R()<.72?'Owner':'Tenant',mob:'9'+String(Math.floor(R()*1e9)).padStart(9,'0'),sq,amt:Math.round(sq*4.5*3/10)*10,mem:1+Math.floor(R()*4),ver:R()<.97,paid:false,pt:0,mode:'',pas:''})}}
+ const F=id=>S.flats.find(x=>x.id===id);
+ const DR=[['B7-704','Priya Sharma',18450],['B1-102','Anil Kumar'],['B3-304','Fatima Shaikh'],['B12-1101','Rohit Varma'],['B15-603','Sneha Reddy'],['B20-904','Imran Khan'],['B24-201','Divya Nair'],['B28-1002','Karthik Iyer'],['B33-303','Pooja Gupta'],['B37-1203','Joseph Das']];
+ DR.forEach(([id,n,a])=>{Object.assign(F(id),{name:n,ver:true,type:'Owner'});if(a)F(id).amt=a});
+ const day0=now-10*3600e3;
+ S.flats.forEach(x=>{if(['B7-704','B12-1101','B24-201'].includes(x.id))return;if(R()<.6){const today=R()<.17,t=today?day0+R()*(now-day0-60e3):now-(1+R()*3)*86400e3;x.paid=true;x.pt=t;x.mode=mode();S.payments.push({pas:'',flat:x.id,b:x.b,amt:x.amt,mode:x.mode,t})}});
+ S.payments.sort((a,b)=>b.t-a.t);S.payments.forEach((p,i)=>{p.pas='PAS-'+(77231-i);F(p.flat).pas=p.pas});
+ S.today=S.payments.filter(p=>p.t>day0).map(p=>[p.t,p.amt]).reverse();
+ S.acc={resident:DR.map(([id])=>({id,name:F(id).name,sub:'Flat '+id+' · '+F(id).type})),
+  br:Array.from({length:NB},(_,i)=>{const b='B'+(i+1),fs=S.flats.filter(x=>x.b===b),f=i===6?F('B7-1102'):fs[Math.floor(R()*fs.length)];if(i===6)f.name='Harsha Rao';return{id:'BR'+String(i+1).padStart(2,'0'),name:f.name,b,flat:f.id,sub:`Block ${i+1} · ${fs.length} apartments · lives in ${f.id}`}}),
+  office:[['Arvind Menon','Facility Manager'],['Kavitha Rao','Accounts Executive'],['Sandeep Gupta','Accounts Executive'],['Farah Khan','Accounts Executive'],['Deepak Joshi','Front Office'],['Shalini Reddy','Front Office'],['Manoj Kumar','Helpdesk'],['Asha Nair','Helpdesk'],['Rajesh Iyer','Admin Officer'],['Vinod Chowdary','Estate Manager']].map(([n,t],i)=>({id:'OF'+String(i+1).padStart(2,'0'),name:n,sub:t})),
+  tech:[['Ravi Teja','Electrician'],['Mahesh Babu','Electrician'],['Srinivas Rao','Plumber'],['Naveen Kumar','Plumber'],['Venkat Reddy','Carpenter'],['Prakash Naidu','Carpenter'],['Anitha Devi','Housekeeping'],['Saritha Bai','Housekeeping'],['Ramana Murthy','Civil'],['Kiran Goud','Painting']].map(([n,t],i)=>({id:'T'+String(i+1).padStart(2,'0'),name:n,trade:t,sub:t})),
+  ec:[['Sunil Kapoor','President'],['Meena Iyer','Vice President'],['Arun Prasad','Secretary'],['Shabana Ali','Joint Secretary'],['Gopal Krishna','Treasurer'],['Usha Rani','Member'],['Tarun Mehta','Member']].map(([n,t],i)=>({id:'EC'+(i+1),name:n,sub:t})),
+  vendor:VENDORS.map((v,i)=>({id:'V'+i,name:v.n,sub:v.h,v:i}))};
+ for(let i=0;i<140;i++){const x=pick(S.flats),tr=pick(TRADES),t=now-R()*5*86400e3,age=(now-t)/3600e3,st=Math.min(4,1+Math.floor(age/8+R()*1.2)),tk=pick(S.acc.tech.filter(k=>k.trade===tr));S.srs.push({id:'',flat:x.id,b:x.b,trade:tr,desc:pick(DESCS[tr]),st,t,u:t+st*3600e3,tech:tk.id,rate:st===4?3+Math.floor(R()*3):0})}
+ S.srs.sort((a,b)=>b.t-a.t);S.srs.forEach((s,i)=>s.id='SR-'+(24129-i));
+ for(let i=0;i<120;i++){const x=pick(S.flats),vi=[0,0,0,2,2,3][Math.floor(R()*6)],it=pick(VENDORS[vi].items),t=day0+R()*(now-day0),st=Math.min(4,Math.floor((now-t)/1500e3+R()));S.orders.push({id:'',flat:x.id,b:x.b,v:vi,item:it[0],amt:it[1],st,t,del:R()<.8?'Home delivery':'Pick up'})}
+ S.orders.sort((a,b)=>b.t-a.t);S.orders.forEach((o,i)=>o.id='CF-'+(3390-i));
+ S.payments.slice(0,5).forEach(p=>S.feed.push({t:p.t,k:'pay',id:p.pas,b:p.b,txt:`${inr(p.amt)} paid · ${p.flat} · ${p.mode}`}));
+ S.srs.slice(0,4).forEach(s=>S.feed.push({t:s.u>now?s.t:s.u,k:'sr',id:s.id,b:s.b,txt:`${s.trade} · ${s.flat} · ${SRST[s.st]}`}));
+ S.feed.sort((a,b)=>b.t-a.t);
+ [['Kavitha Rao','office','Sent Q4 invoices on WhatsApp','INV-Q4','1,742 invoices',now-4*86400e3],['System','system','Auto-assigned requests by trade','RULE','Assignment rule FM-1',now-3600e3],['Gopal Krishna','ec','Downloaded report','Block-wise collection','Excel',now-1800e3],['Harsha Rao','br','Viewed block residents','Block 7','47 apartments',now-1200e3]].forEach(([w,r,a,ref,d,t])=>S.audit.push({t,who:w,role:r,act:a,ref,det:d}));
+ S.audit.sort((a,b)=>b.t-a.t);
+ return S;
+}
+let S,tab='',page=0,q='',fil='all',srF='open',blkSel='B7',audF='';
+const flat=id=>S.flats.find(x=>x.id===id);
+const acct=(r,id)=>S.acc[r].find(a=>a.id===id);
+const U=()=>S.user?acct(S.user.r,S.user.id):null;
+const role=()=>S.user?.r;
+const tech=id=>S.acc.tech.find(t=>t.id===id);
+const mask=m=>m.slice(0,2)+'xxxxxx'+m.slice(-2);
+const blkNo=b=>b.slice(1);
+let fresh={};const mark=id=>{fresh[id]=Date.now()};const isNew=id=>fresh[id]&&Date.now()-fresh[id]<3000;
+function feed(k,id,b,txt){S.feed.unshift({t:Date.now(),k,id,b,txt});S.feed.length=Math.min(S.feed.length,80)}
+function audit(act,ref,det,who,r){const u=U();S.audit.unshift({t:Date.now(),who:who||(u?u.name:'System'),role:r||(u?role():'system'),act,ref,det:det||''});S.audit.length=Math.min(S.audit.length,600)}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)}
+const ROLE_NAME={resident:'Resident',br:'Block representative',office:'Office team',tech:'Service personnel',ec:'Executive Committee',vendor:'Vendor',system:'System'};
+
+/* ---------- actions ---------- */
+function pay(id,md,via,who){const x=flat(id);if(x.paid)return null;x.paid=true;x.pt=Date.now();x.mode=md;x.pas='PAS-'+(S.seq.pas++);const p={pas:x.pas,flat:id,b:x.b,amt:x.amt,mode:md,t:x.pt};S.payments.unshift(p);S.today.push([p.t,p.amt]);mark(id);mark(p.pas);
+ feed('pay',p.pas,x.b,`${inr(p.amt)} paid · ${id} · ${md}`);audit(via==='office'?'Recorded offline payment':'Paid maintenance',p.pas,`${id} · ${inr(p.amt)} · ${md}`,who||(via==='office'?null:x.name),via==='office'?null:'resident');
+ notify(id,`✅ Payment received: <b>${inr(p.amt)}</b><small>Payment advice slip <span class="id">${p.pas}</span></small>Outstanding dues: ₹0`,[['Download payment advice (PDF)','adv|'+p.pas],['Main menu','menu']]);return p}
+function autoTech(tr){const ts=S.acc.tech.filter(t=>t.trade===tr);return ts.map(t=>[t,S.srs.filter(s=>s.tech===t.id&&s.st<3).length]).sort((a,b)=>a[1]-b[1])[0][0]}
+function newSR(id,trade,desc){const x=flat(id),s={id:'SR-'+(S.seq.sr++),flat:id,b:x.b,trade,desc,st:0,t:Date.now(),u:Date.now(),tech:null,rate:0};S.srs.unshift(s);mark(s.id);
+ feed('sr',s.id,x.b,`${trade} · ${id} · logged via WhatsApp`);audit('Raised service request',s.id,`${id} · ${trade} · ${desc}`,x.name,'resident');
+ const t=autoTech(trade);s.tech=t.id;s.st=1;s.u=Date.now();audit('Auto-assigned by trade rule',s.id,`${t.name} (${trade})`,'System','system');
+ notify(id,`✅ Request <span class="id">${s.id}</span> logged<small>${trade} · target within 24 hrs</small>👷 ${esc(t.name)} (${trade}) is assigned.`);techNotify(t.id,`🔔 New job <span class="id">${s.id}</span><small>${id} · ${trade}</small>${esc(desc)}`,[['Open job','t_job|'+s.id]]);return s}
+function setSR(s,st,who,wr){if(st<=s.st&&st!==1)return;s.st=st;s.u=Date.now();mark(s.id);const tk=tech(s.tech);
+ feed('sr',s.id,s.b,`${s.trade} · ${s.flat} · ${SRST[st]}${s.rate&&st===4?' · ★'+s.rate:''}`);
+ audit(st===2?'Started work':st===3?'Marked work complete':st===4?'Confirmed & closed':'Status changed',s.id,`${s.flat} · ${SRST[st]}${st===4&&s.rate?' · rated '+s.rate+'/5':''}`,who||(st<4?tk?.name:flat(s.flat).name),wr||(who?role():(st<4?'tech':'resident')));
+ if(st===2)notify(s.flat,`🔧 ${esc(tk?.name||'Technician')} is on site for <span class="id">${s.id}</span>`);
+ if(st===3)notify(s.flat,`Work completed on <span class="id">${s.id}</span>.<small>Completion photo uploaded by ${esc(tk?.name||'technician')}</small>Is it resolved?`,[['Yes, resolved','ok|'+s.id+'|y'],['Not yet','ok|'+s.id+'|n']])}
+function reassign(s,tid){const o=tech(s.tech),n=tech(tid);s.tech=tid;if(s.st<1)s.st=1;s.u=Date.now();mark(s.id);audit('Reassigned request',s.id,`${o?o.name:'—'} → ${n.name}`);feed('sr',s.id,s.b,`${s.trade} · ${s.flat} · reassigned to ${n.name}`);notify(s.flat,`👷 ${esc(n.name)} (${n.trade}) is now handling <span class="id">${s.id}</span>.`);techNotify(tid,`🔔 Job <span class="id">${s.id}</span> assigned to you by the office<small>${s.flat} · ${s.trade}</small>${esc(s.desc)}`,[['Open job','t_job|'+s.id]])}
+function closeSR(s,rate,who){s.rate=rate;setSR(s,4,who);notify(s.flat,`Thank you! <span class="id">${s.id}</span> is closed. 🙏`,MENU);techNotify(s.tech,`✅ Resident confirmed <span class="id">${s.id}</span> · rated ${rate}★. Job closed.`)}
+function reopenSR(s){s.st=1;s.u=Date.now();mark(s.id);feed('sr',s.id,s.b,`${s.trade} · ${s.flat} · reopened by resident`);audit('Reopened request',s.id,'Resident said not resolved',flat(s.flat).name,'resident');notify(s.flat,`Sorry about that. <span class="id">${s.id}</span> is reopened and the technician will revisit.`);techNotify(s.tech,`↩️ <span class="id">${s.id}</span> reopened by the resident. Please revisit.`,[['Open job','t_job|'+s.id]])}
+function newOrder(id,vi,item,amt,del){const o={id:'CF-'+(S.seq.cf++),flat:id,b:flat(id).b,v:vi,item,amt,st:0,t:Date.now(),del};S.orders.unshift(o);mark(o.id);
+ notify(id,`✅ Order <span class="id">${o.id}</span> placed · ${inr(amt)} paid<small>${VENDORS[vi].n} · ${del}<br>🔒 Visible only to you and ${VENDORS[vi].n}</small>`);return o}
+function setOrder(o,st){if(o.st>=4)return;o.st=st;mark(o.id);const v=VENDORS[o.v].n;
+ notify(o.flat,st===5?`Sorry, ${v} could not take order <span class="id">${o.id}</span>. Your payment will be refunded.`:st===1?`👨‍🍳 ${v} accepted order <span class="id">${o.id}</span>`:st===2?`Order <span class="id">${o.id}</span> is being prepared`:st===3?(o.del==='Home delivery'?`🛵 Order <span class="id">${o.id}</span> is out for delivery`:`Order <span class="id">${o.id}</span> is ready for pick-up`):`Delivered ✓ Thank you for ordering from ${v}!`)}
+
+/* ---------- simulation ---------- */
+const isMe=(r,id)=>r==='tech'?(S.chat.r==='tech'&&S.chat.id===id):!!(S.user&&S.user.r===r&&S.user.id===id);
+function simTick(){const r=R();
+ if(r<.38){const u=S.flats.filter(x=>!x.paid&&x.id!==S.chat.flat&&!S.acc.resident.some(a=>a.id===x.id));if(u.length)pay(pick(u).id,mode()==='Cheque (office)'?'UPI':mode())}
+ else if(r<.52){const x=pick(S.flats),tr=pick(TRADES);if(!S.acc.resident.some(a=>a.id===x.id))newSR(x.id,tr,pick(DESCS[tr]))}
+ else if(r<.72){const o=S.srs.filter(s=>s.st>=1&&s.st<3&&!isMe('tech',s.tech)&&!s.chat);if(o.length){const s=pick(o.slice(0,40));setSR(s,s.st+1)}}
+ else if(r<.8){const o=S.srs.filter(s=>s.st===3&&!S.acc.resident.some(a=>a.id===s.flat));if(o.length)closeSR(pick(o),3+Math.floor(R()*3))}
+ else if(r<.9){const vi=pick([0,0,2,3].filter(i=>VENDORS[i].open)),it=pick(VENDORS[vi].items.filter(i=>i[2])),x=pick(S.flats);if(it&&!S.acc.resident.some(a=>a.id===x.id))newOrder(x.id,vi,it[0],it[1],R()<.8?'Home delivery':'Pick up')}
+ else{const o=S.orders.filter(o=>o.st<4&&!isMe('vendor','V'+o.v)&&!o.chat);if(o.length){const x=pick(o.slice(0,25));setOrder(x,x.st+1)}}}
+
+/* ---------- downloads ---------- */
+let DL=null;(async()=>{try{DL=await window.claude?.use?.('downloads')}catch(e){DL=null}})();
+async function save(filename,data){if(!DL){toast('Downloads work when the dashboard is opened in claude.ai');return}
+ try{await DL.save({filename,data});toast(filename+' saved')}catch(e){toast(e?.code==='declined'?'Download cancelled':'Could not save '+filename)}}
+function xlsx(name,t,h,b){if(!window.XLSX){toast('Excel library did not load');return}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(b.map(r=>Object.fromEntries(h.map((c,i)=>[c,r[i]])))),t.slice(0,31));save(name,XLSX.write(wb,{type:'array',bookType:'xlsx'}))}
+const rs=n=>'Rs. '+Math.round(n).toLocaleString('en-IN');
+function pdfHead(doc,title,sub){doc.setFillColor(15,61,46);doc.rect(0,0,doc.internal.pageSize.getWidth(),22,'F');doc.setTextColor(255);doc.setFontSize(13);doc.text('Rain Tree Park · Malaysian Township, Hyderabad',12,10);doc.setFontSize(9);doc.text('Concept demonstration · illustrative data',12,16);doc.setTextColor(20,33,27);doc.setFontSize(15);doc.text(title,12,34);doc.setFontSize(9.5);doc.setTextColor(90);doc.text(sub,12,40)}
+function pdfTable(name,title,h,b,who){if(!window.jspdf){toast('PDF library did not load');return}const doc=new jspdf.jsPDF({orientation:h.length>6?'landscape':'portrait',unit:'mm'});pdfHead(doc,title,`Generated ${new Date().toLocaleString('en-IN')} by ${who||''} · ${b.length} rows`);doc.autoTable({head:[h],body:b.map(r=>r.map(c=>String(c).replace(/[–★₹]/g,m=>({'–':'-','★':'*','₹':'Rs.'}[m])))),startY:46,styles:{fontSize:8},headStyles:{fillColor:[31,107,74]}});save(name,doc.output('arraybuffer'))}
+function advicePDF(p){if(!window.jspdf){toast('PDF library did not load');return}const x=flat(p.flat),doc=new jspdf.jsPDF({unit:'mm'});pdfHead(doc,'Payment advice slip',p.pas+' · '+new Date(p.t).toLocaleString('en-IN'));
+ doc.autoTable({startY:48,theme:'plain',styles:{fontSize:11},columnStyles:{0:{textColor:90,cellWidth:60}},body:[['Payment advice no.',p.pas],['Flat',x.id+' · Block '+blkNo(x.b)],['Resident',x.name+' ('+x.type+')'],['Towards','Maintenance charges · Q4 FY 2026-27 (Jan-Mar 2027)'],['Amount received',rs(p.amt)],['Mode',p.mode],['Received on',new Date(p.t).toLocaleString('en-IN')],['Status','Received in full · balance Rs. 0']]});
+ doc.setFontSize(9);doc.setTextColor(110);doc.text('System-generated payment advice, delivered on the Rain Tree Park verified WhatsApp number.',12,doc.lastAutoTable.finalY+12);save(`Payment_Advice_${p.pas}.pdf`,doc.output('arraybuffer'))}
+function invoicePDF(x){if(!window.jspdf){toast('PDF library did not load');return}const doc=new jspdf.jsPDF({unit:'mm'});pdfHead(doc,'Maintenance invoice INV-Q4-'+x.id,'Q4 FY 2026-27 (Jan-Mar 2027) · due '+DUE);
+ doc.autoTable({startY:48,head:[['Description','Basis','Amount']],headStyles:{fillColor:[31,107,74]},body:[['Common area maintenance',x.sq+' sq ft x Rs. 4.50 x 3 months',rs(x.amt)],['Total payable','',rs(x.amt)]]});
+ doc.setFontSize(10);doc.text('Flat '+x.id+' · '+x.name,12,doc.lastAutoTable.finalY+10);doc.text('Pay via the UPI link on WhatsApp. A payment advice slip is sent instantly.',12,doc.lastAutoTable.finalY+16);save(`Invoice_INV-Q4-${x.id}.pdf`,doc.output('arraybuffer'))}
+const blockStats=()=>Array.from({length:NB},(_,i)=>{const b='B'+(i+1),f=S.flats.filter(x=>x.b===b),p=f.filter(x=>x.paid);return{b,n:f.length,paid:p.length,billed:f.reduce((a,x)=>a+x.amt,0),col:p.reduce((a,x)=>a+x.amt,0),open:S.srs.filter(s=>s.b===b&&s.st<4).length,res:f.reduce((a,x)=>a+x.mem,0),br:S.acc.br[i].name}});
+const REPORTS={
+ dues:['Apartment-wise dues','Every flat, amount, paid or due, payment advice no.',sc=>({h:['Flat','Block','Resident','Type','Amount (Rs.)','Status','Paid on','Mode','Payment advice'],b:S.flats.filter(x=>!sc||x.b===sc).map(x=>[x.id,blkNo(x.b),x.name,x.type,x.amt,x.paid?'Paid':'Due',x.paid?dt(x.pt):'',x.mode,x.pas])})],
+ block:['Block-wise collection','All 37 blocks: billed, collected, % and representative',()=>({h:['Block','Representative','Flats','Billed (Rs.)','Collected (Rs.)','Collected %','Flats due'],b:blockStats().map(s=>[blkNo(s.b),s.br,s.n,s.billed,s.col,(s.col/s.billed*100).toFixed(1)+'%',s.n-s.paid])})],
+ pays:['Payments ledger','Every payment received this quarter',sc=>({h:['Payment advice','Flat','Amount (Rs.)','Mode','Received'],b:S.payments.filter(p=>!sc||p.b===sc).map(p=>[p.pas,p.flat,p.amt,p.mode,dt(p.t)])})],
+ sr:['Service request log','Every request with trade, technician, status and rating',sc=>({h:['Request','Flat','Trade','Problem','Technician','Status','Raised','Rating'],b:S.srs.filter(s=>!sc||s.b===sc).map(s=>[s.id,s.flat,s.trade,s.desc,tech(s.tech)?.name||'',SRST[s.st],dt(s.t),s.rate?s.rate+'/5':''])})],
+ techs:['Technician performance','Jobs assigned, open, completed and average rating',()=>({h:['Technician','Trade','Assigned','Open','Closed','Avg rating'],b:S.acc.tech.map(t=>{const j=S.srs.filter(s=>s.tech===t.id),c=j.filter(s=>s.st===4),rt=c.filter(s=>s.rate);return[t.name,t.trade,j.length,j.filter(s=>s.st<4).length,c.length,rt.length?(rt.reduce((a,s)=>a+s.rate,0)/rt.length).toFixed(1):'']})})],
+ sum:['Quarter-wise summary','Headline figures for '+QTR,()=>{const k=stats();return{h:['Metric','Value'],b:[['Invoices sent',k.n],['Total billed (Rs.)',k.billed],['Collected (Rs.)',k.col],['Collected %',k.pct.toFixed(1)+'%'],['Outstanding (Rs.)',k.billed-k.col],['Flats due',k.n-k.paid],['Open service requests',k.open],['Registered residents',k.res]]}}],
+ audit:['Audit log','Who did what and when, across all roles (orders excluded)',()=>({h:['Time','User','Role','Action','Reference','Details'],b:S.audit.map(a=>[dt(a.t),a.who,ROLE_NAME[a.role],a.act,a.ref,a.det])})],
+ vorders:['My orders & settlement','Your orders, amounts and status',(sc,c)=>{const vi=+c.v;return{h:['Order','Flat','Item','Amount (Rs.)','Delivery','Status','Time'],b:S.orders.filter(o=>o.v===vi).map(o=>[o.id,o.flat,o.item,o.amt,o.del,ORST[o.st],dt(o.t)])}}],
+};
+function runReport(id,fmt,c){c=c||{who:U()?.name,r:role(),sc:null,v:U()?.v};const sc=c.sc,[t,,f]=REPORTS[id],{h,b}=f(sc,c),stem=t.replace(/[^A-Za-z]+/g,'_')+(sc?'_Block'+blkNo(sc):'')+'_'+new Date().toISOString().slice(0,10);
+ audit('Downloaded report',t+(sc?' · Block '+blkNo(sc):''),fmt==='x'?'Excel':'PDF',c.who,c.r);
+ if(fmt==='x')xlsx(stem+'.xlsx',t,h,b);else pdfTable(stem+'.pdf',t,h,b,c.who)}
+const dlb=id=>`<button class="btn sm" data-rep="${id}" data-f="x">Excel</button> <button class="btn sm" data-rep="${id}" data-f="p">PDF</button>`;
+
+/* ---------- shared bits ---------- */
+function stats(sc){const f=S.flats.filter(x=>!sc||x.b===sc),p=f.filter(x=>x.paid),day=new Date();day.setHours(0,0,0,0);const from=Math.max(day.getTime(),S.start-10*3600e3),tp=S.payments.filter(x=>x.t>=from&&(!sc||x.b===sc));
+ return{n:f.length,paid:p.length,billed:f.reduce((a,x)=>a+x.amt,0),col:p.reduce((a,x)=>a+x.amt,0),get pct(){return this.col/this.billed*100},tp:tp.length,ta:tp.reduce((a,x)=>a+x.amt,0),open:S.srs.filter(s=>s.st<4&&(!sc||s.b===sc)).length,res:f.reduce((a,x)=>a+x.mem,0)}}
+const pill=(st,arr)=>{const c=arr===ORST?(st===5?'r':st===4?'':st===0?'b':'w'):(st===4?'':st<=1?'b':'w');return `<span class="pill ${c}">${arr[st]}</span>`};
+const kpi=(l,v,e,hl)=>`<div class="kpi${hl?' hl':''}"><span>${l}</span><b>${v}</b><em>${e}</em></div>`;
+const pager=(n,pg)=>`<div class="pager"><span>${n?pg*25+1:0}–${Math.min(n,pg*25+25)} of ${num(n)}</span><button class="btn sm" data-pg="-1" ${pg<=0?'disabled':''}>Previous</button><button class="btn sm" data-pg="1" ${(pg+1)*25>=n?'disabled':''}>Next</button></div>`;
+const pl=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const pgOf=n=>Math.max(0,Math.min(page,Math.ceil(n/25)-1));
+const feedList=(items)=>`<ul class="feed">${items.slice(0,14).map(f=>`<li class="${Date.now()-f.t<2600?'new':''}"><span class="tag ${f.k==='sr'?'sr':f.k==='sys'?'sys':''}">${esc(f.id)}</span><span>${esc(f.txt)}</span><small>${hm(f.t)}</small></li>`).join('')}</ul>`;
+const PRIV=`<div class="card priv"><h2>Vendor orders are private</h2><p>Orders are linked only to the resident who places them and the vendor who fulfils them. Office staff, the Executive Committee, block representatives and technicians cannot see them.</p></div>`;
+const canEdit=()=>role()==='office';
+
+/* ---------- views ---------- */
+const TABS={office:[['overview','Overview'],['maintenance','Maintenance'],['service','Service requests'],['residents','Residents & blocks'],['vendors','Vendors'],['reports','Reports']],vendor:[['vorders','My orders'],['catalogue','My catalogue']]};
+const V={
+login(){const sel=S.pick==='vendor'?'vendor':'office';return `<h1>Rain Tree Park Township Control</h1><p class="lede">Only the office team and vendors use a web dashboard. Residents, block representatives, service staff and committee members use their own registered WhatsApp number: they send “Hi” to Rain Tree Park’s verified number and see only what their role allows. <span class="sample">All people and figures are sample data.</span></p>
+ <div class="card"><h2>Sign in to a dashboard</h2><div class="roles" style="margin:0 0 14px">${['office','vendor'].map(k=>`<button class="role ${k===sel?'on':''}" data-role="${k}"><b>${ROLES[k][0]}</b><span>${ROLES[k][1]}</span><em>${ROLES[k][2]} · web dashboard</em></button>`).join('')}</div>
+ <div class="accts">${S.acc[sel].map(a=>`<button class="acct" data-login="${sel}|${a.id}"><b>${esc(a.name)}</b><small>${esc(a.sub)}</small></button>`).join('')}</div></div>
+ <div class="card" style="margin-top:16px"><h2>On WhatsApp <small>try any of them in the phone panel</small></h2><div class="roles" style="margin:0">${WA_ROLES.map(k=>{const a=k==='br'?S.acc.br[6]:S.acc[k][0];return `<button class="role" data-wa="${k}|${a.id}"><b>${ROLES[k][0]}</b><span>${ROLES[k][1]}</span><em>${ROLES[k][2]} · try as ${esc(a.name)}</em></button>`}).join('')}</div></div>
+ <div class="card" style="margin-top:16px"><h2>Who can see what</h2><div class="scroll"><table class="mx"><thead><tr><th>Permission</th><th>Resident</th><th>Block rep</th><th>Service staff</th><th>Committee</th><th>Office</th><th>Vendor</th></tr></thead><tbody>${[
+  ['Signs in through','WhatsApp','WhatsApp','WhatsApp','WhatsApp','Dashboard','Dashboard'],
+  ['Pay and view own maintenance','✓','✓ (own flat)','','','',''],['Raise and track own service requests','✓','✓ (own flat)','','','',''],['Place and view own vendor orders','✓','✓ (own flat)','','','','Own vendor only'],
+  ['Block residents, maintenance and service requests','','Own block','','View all','All',''],['Update maintenance and service requests','','','Assigned jobs','','All',''],['Reports','','Own block','','✓','✓','Own sales'],['Audit log','','','','✓','',''],['Orders placed by residents','Own only','Own only','No','No','No','Own vendor only']
+ ].map((r,i)=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td class="${i===0?'':c&&c!=='No'?'yes':'no'}">${c||'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`},
+overview(){const k=stats(),bs=blockStats().sort((a,b)=>a.col/a.billed-b.col/b.billed).slice(0,8),tr=TRADES.map(t=>[t,S.srs.filter(s=>s.trade===t&&s.st<4).length]),mx=Math.max(1,...tr.map(t=>t[1]));
+ return `<h1>${k.pct.toFixed(1)}% of Q4 maintenance collected, ${num(k.tp)} flats paid today</h1><p class="lede">${QTR} · invoices delivered on Rain Tree Park’s verified WhatsApp number · updates every few seconds. <span class="sample">Sample data.</span></p>
+ <div class="kpis">${kpi('Invoices sent',num(k.n),'on WhatsApp')}${kpi('Collected',k.pct.toFixed(1)+'%',big(k.col)+' of '+big(k.billed),1)}${kpi('Paid today',num(k.tp),inr(k.ta))}${kpi('Outstanding',big(k.billed-k.col),num(k.n-k.paid)+' flats due')}${kpi('Open service requests',num(k.open),'across 10 technicians')}${kpi('Registered residents',num(k.res),'1,742 flats · 37 blocks')}</div>
+ <div class="grid">
+  <div class="card" style="grid-column:1/-1"><h2>Collections today <small>cumulative, last 10 hours</small></h2><svg class="chart" id="chart"></svg></div>
+  <div class="card"><h2>Lowest collection <small>8 of 37 blocks</small></h2>${bs.map(s=>`<div class="bar"><span>Block ${blkNo(s.b)}</span><i><u style="width:${(s.col/s.billed*100).toFixed(1)}%"></u></i><em>${(s.col/s.billed*100).toFixed(0)}%</em></div>`).join('')}</div>
+  <div class="card"><h2>Open service requests by trade</h2>${tr.map(([t,n])=>`<div class="bar"><span>${t}</span><i><u style="width:${n/mx*100}%;background:var(--blue)"></u></i><em>${n}</em></div>`).join('')}</div>
+  <div class="card"><h2>Live activity <small>orders never appear here</small></h2>${feedList(S.feed)}</div>
+  ${PRIV}
+ </div>`},
+
+maintenance(){const k=stats(),ed=canEdit();let r=S.flats;if(fil!=='all')r=r.filter(x=>fil==='paid'?x.paid:!x.paid);if(q)r=r.filter(x=>(x.id+' '+x.name).toLowerCase().includes(q));r=[...r].sort((a,b)=>(b.pt||0)-(a.pt||0));const pg=pgOf(r.length);
+ return `<h1>${num(k.paid)} of ${num(k.n)} invoices paid · ${big(k.billed-k.col)} outstanding</h1><p class="lede">${QTR} · due ${DUE}. Residents get the invoice, a UPI link and a payment advice slip on WhatsApp.${ed?'':' Committee members have view-only access.'} <span class="sample">Sample data.</span></p>
+ <div class="kpis">${kpi('Billed',big(k.billed),num(k.n)+' invoices')}${kpi('Collected',big(k.col),k.pct.toFixed(1)+'%',1)}${kpi('Paid today',num(k.tp),inr(k.ta))}${kpi('Payment advice slips',num(k.paid),'sent as PDF')}</div>
+ <div class="toolbar"><input id="q" type="search" placeholder="Search flat or resident" value="${esc(q)}" aria-label="Search"><select id="fil" aria-label="Filter"><option value="all">All flats</option><option value="paid">Paid</option><option value="due">Due</option></select>${ed?'<button class="btn" id="remind">Send WhatsApp reminder to unpaid</button>':''}${dlb('dues')}</div>
+ <div class="card"><table class="stack"><thead><tr><th>Flat</th><th>Resident</th><th>Amount</th><th>Status</th><th>Paid</th><th>Payment advice</th><th></th></tr></thead><tbody>${r.slice(pg*25,pg*25+25).map(x=>`<tr class="${isNew(x.id)?'new':''}"><td><b>${x.id}</b></td><td>${esc(x.name)}</td><td>${inr(x.amt)}</td><td>${x.paid?'<span class="pill">Paid</span>':'<span class="pill r">Due</span>'}</td><td>${x.paid?dt(x.pt)+' · '+x.mode:''}</td><td>${x.pas}</td><td>${x.paid?`<button class="btn sm" data-adv="${x.pas}">Advice PDF</button>`:`<button class="btn sm" data-inv="${x.id}">Invoice PDF</button>${ed?` <button class="btn sm" data-off="${x.id}">Record cheque</button>`:''}`}</td></tr>`).join('')}</tbody></table>${pager(r.length,pg)}</div>`},
+
+service(){const ed=canEdit();let r=S.srs;const c=SRST.map((_,i)=>r.filter(s=>s.st===i).length);if(srF==='open')r=r.filter(s=>s.st<4);else if(srF!=='all')r=r.filter(s=>s.trade===srF);const pg=pgOf(r.length);
+ return `<h1>${num(c.slice(0,4).reduce((a,b)=>a+b,0))} open service requests, each assigned to one of 10 technicians</h1><p class="lede">Requests come in on WhatsApp and are assigned automatically by trade.${ed?' The office can reassign or update any request.':' View only.'} <span class="sample">Sample data.</span></p>
+ <div class="kpis">${SRST.map((s,i)=>kpi(s,num(c[i]),i===4?'confirmed by resident':'requests',i===4)).join('')}</div>
+ <div class="toolbar"><select id="srF" aria-label="Filter requests"><option value="open">Open requests</option><option value="all">All requests</option>${TRADES.map(t=>`<option>${t}</option>`).join('')}</select>${dlb('sr')}</div>
+ <div class="card"><table class="stack"><thead><tr><th>Request</th><th>Flat</th><th>Trade</th><th>Problem</th><th>Technician</th><th>Status</th><th>Raised</th>${ed?'<th></th>':''}</tr></thead><tbody>${r.slice(pg*25,pg*25+25).map(s=>`<tr class="${isNew(s.id)?'new':''}"><td><b>${s.id}</b></td><td>${s.flat}</td><td>${s.trade}</td><td>${esc(s.desc)}</td><td>${ed&&s.st<3?`<select data-as="${s.id}" aria-label="Technician">${S.acc.tech.filter(t=>t.trade===s.trade).map(t=>`<option value="${t.id}" ${t.id===s.tech?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`:esc(tech(s.tech)?.name||'')}</td><td>${pill(s.st,SRST)}${s.rate?' ★'+s.rate:''}</td><td>${ago(s.t)}</td>${ed?`<td>${s.st>=1&&s.st<3?`<button class="btn sm" data-sr="${s.id}">Mark ${SRST[s.st+1]}</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table>${pager(r.length,pg)}</div>`},
+
+residents(){const b=blkSel,st=blockStats().find(x=>x.b===b),ed=canEdit();let f=S.flats.filter(x=>x.b===b);if(q)f=S.flats.filter(x=>(x.id+' '+x.name).toLowerCase().includes(q));const pg=pgOf(f.length);
+ return `<h1>${q?'Search results':`Block ${blkNo(b)}: ${st.n} apartments, ${(st.col/st.billed*100).toFixed(0)}% paid`}</h1><p class="lede">1,742 apartments in 37 blocks, each with a block representative. ${q?'':`Block ${blkNo(b)} representative: <b>${esc(st.br)}</b>.`} Mobile numbers are masked. <span class="sample">Sample data.</span></p>
+ <div class="toolbar"><select id="blk" aria-label="Block">${Array.from({length:NB},(_,i)=>`<option value="B${i+1}" ${'B'+(i+1)===b?'selected':''}>Block ${i+1}</option>`).join('')}</select><input id="q" type="search" placeholder="Search any flat or resident" value="${esc(q)}" aria-label="Search">${dlb('dues')}</div>
+ ${q?'':`<div class="kpis">${kpi('Apartments',st.n,num(st.res)+' residents')}${kpi('Maintenance paid',(st.col/st.billed*100).toFixed(1)+'%',(st.n-st.paid)+' flats due',1)}${kpi('Open service requests',st.open,'in this block')}</div>`}
+ <div class="card"><table class="stack"><thead><tr><th>Flat</th><th>Resident</th><th>Status</th><th>Mobile</th><th>Members</th><th>Verified</th><th>Q4 dues</th></tr></thead><tbody>${f.slice(pg*25,pg*25+25).map(x=>`<tr class="${isNew(x.id)?'new':''}"><td><b>${x.id}</b></td><td>${esc(x.name)}</td><td>${x.type}</td><td>${mask(x.mob)}</td><td>${x.mem}</td><td>${x.ver?'<span class="pill">Verified</span>':ed?`<button class="btn sm" data-ver="${x.id}">Verify</button>`:'<span class="pill w">Pending</span>'}</td><td>${x.paid?'<span class="pill">Paid</span>':'<span class="pill r">'+inr(x.amt)+' due</span>'}</td></tr>`).join('')}</tbody></table>${pager(f.length,pg)}</div>`},
+
+vendors(){return `<h1>${VENDORS.length} registered vendors serve residents on WhatsApp</h1><p class="lede">The office registers vendors and sets their selling hours. It never sees their orders. <span class="sample">Sample data.</span></p>
+ <div class="vend">${VENDORS.map((v,i)=>`<div class="card"><h2>${v.n} <span class="pill ${v.open?'':'r'}">${v.open?'Open':'Closed'}</span></h2><div class="sample">Selling hours: ${v.h}</div><div class="sample">Verified WhatsApp number · own dashboard</div><button class="btn sm" style="margin-top:12px" data-vt="${i}">${v.open?'Close catalogue':'Open catalogue now'}</button></div>`).join('')}</div>${PRIV}`},
+
+reports(){return `<h1>Download any report, any time</h1><p class="lede">Figures are taken at the moment you press the button. Every download is recorded in the audit log. Excel files also open in Google Sheets.</p>
+ <div class="card">${['dues','block','pays','sr','techs','sum'].map(id=>`<div class="rep"><div><b>${REPORTS[id][0]}</b><small>${REPORTS[id][1]}</small></div><div>${dlb(id)}</div></div>`).join('')}</div>
+ <details style="margin-top:22px;color:var(--mut)"><summary>About this demo</summary><p>All residents, flats, amounts and activity are generated. The simulation adds payments, service requests and technician updates every few seconds; turn it off in the header to present step by step.</p></details>`},
+
+vorders(){const vi=+U().v,r=S.orders.filter(o=>o.v===vi),day=r.filter(o=>o.st===4);
+ return `<h1>${pl(r.filter(o=>o.st===0).length,'new order')} for ${VENDORS[vi].n}</h1><p class="lede">Only you and the ordering resident can see these orders. The RTP office and committee cannot. <span class="sample">Sample data.</span></p>
+ <div class="kpis">${kpi('New',r.filter(o=>o.st===0).length,'accept or reject')}${kpi('In progress',r.filter(o=>o.st>0&&o.st<4).length,'being prepared or on the way')}${kpi('Delivered today',day.length,'completed')}${kpi('Sales today',inr(r.filter(o=>o.st!==5).reduce((a,o)=>a+o.amt,0)),'paid by UPI · settled to you',1)}</div>
+ <div class="toolbar">${dlb('vorders')}</div>
+ <div class="card"><table class="stack"><thead><tr><th>Order</th><th>Flat</th><th>Item</th><th>Amount</th><th>Delivery</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody>${r.slice(0,40).map(o=>`<tr class="${isNew(o.id)?'new':''}"><td><b>${o.id}</b></td><td>${o.flat}</td><td>${esc(o.item)}</td><td>${inr(o.amt)}</td><td>${o.del}</td><td>${pill(o.st,ORST)}</td><td>${hm(o.t)}</td><td>${o.st===0?`<button class="btn sm solid" data-os="${o.id}|1">Accept</button> <button class="btn sm warn" data-os="${o.id}|5">Reject</button>`:o.st>0&&o.st<4?`<button class="btn sm solid" data-os="${o.id}|${o.st+1}">${o.st===2&&o.del!=='Home delivery'?'Ready for pick-up':ORST[o.st+1]}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`},
+catalogue(){const vi=+U().v,v=VENDORS[vi];return `<h1>${v.n} catalogue</h1><p class="lede">Selling hours: ${v.h} (set by the RTP office). Mark items available or sold out; residents see changes on WhatsApp straight away.</p>
+ <div class="card">${v.open?'':'<p class="pill r" style="margin-top:0">Catalogue closed outside selling hours</p>'}${v.items.map((it,i)=>`<div class="item"><div><b>${esc(it[0])}</b><div class="sample">${inr(it[1])}</div></div><button class="btn sm ${it[2]?'':'warn'}" data-it="${i}">${it[2]?'Available':'Sold out'}</button></div>`).join('')}</div>`},
+
+
+};
+
+function drawChart(){const svg=$('#chart');if(!svg)return;const w=svg.clientWidth,h=190,p={l:56,r:12,t:10,b:24},day0=Date.now()-10*3600e3;
+ let acc=0;const c=S.today.filter(x=>x[0]>day0).map(([t,a])=>[t,acc+=a]);c.unshift([day0,0]);c.push([Date.now(),acc]);
+ const X=t=>p.l+(t-day0)/(Date.now()-day0)*(w-p.l-p.r),mx=Math.max(1,acc)*1.1,Y=v=>h-p.b-(v/mx)*(h-p.t-p.b);
+ const d=c.map(([t,v],i)=>(i?'L':'M')+X(t).toFixed(1)+','+Y(v).toFixed(1)).join('');let ax='';
+ for(let i=0;i<=3;i++){const v=mx/3*i;ax+=`<line x1="${p.l}" x2="${w-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${p.l-8}" y="${Y(v)+4}" text-anchor="end">${big(v)}</text>`}
+ for(let i=0;i<=5;i++){const t=day0+(Date.now()-day0)/5*i;ax+=`<text x="${X(t)}" y="${h-6}" text-anchor="${i===0?'start':i===5?'end':'middle'}">${hm(t)}</text>`}
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=ax+`<path d="${d}L${X(Date.now())},${Y(0)}L${p.l},${Y(0)}Z" fill="var(--leaf)" opacity=".14"/><path d="${d}" fill="none" stroke="var(--leaf)" stroke-width="2.5"/><circle cx="${X(Date.now())}" cy="${Y(acc)}" r="4.5" fill="var(--amb)"/><text x="${X(Date.now())-8}" y="${Y(acc)-10}" text-anchor="end" style="font-weight:700;fill:var(--ink);font-size:12px">${big(acc)} today</text>`}
+const ro=new ResizeObserver(()=>drawChart());
+
+function render(){
+ const v=$('#view'),foc=document.activeElement?.id,sel=document.activeElement?.selectionStart,r=role(),u=U();
+ const tabs=r?TABS[r]:[];if(r&&!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
+ v.innerHTML=r?V[tab]():V.login();
+ $('#tabs').innerHTML=tabs.map(([k,n])=>`<a href="#${k}" class="${k===tab?'on':''}">${n}</a>`).join('');
+ $('#me').hidden=!u;if(u){$('#meName').textContent=u.name;$('#meRole').textContent=ROLE_NAME[r]+(r==='office'?' · '+u.sub:'')}
+ $('#banner').textContent=r==='office'?'Office team: admin access to all residents’ maintenance and service requests. Vendor orders are never visible.':r==='vendor'?'Your orders are visible only to you and the ordering resident.':'';
+ const f=$('#fil');if(f)f.value=fil;const sf=$('#srF');if(sf)sf.value=srF;
+ if(foc&&$('#'+foc)&&v.contains($('#'+foc))){const e=$('#'+foc);e.focus();try{if(sel!=null)e.setSelectionRange(sel,sel)}catch(_){}}
+ const c=$('#chart');if(c){ro.disconnect();ro.observe(c);drawChart()}
+ snap()}
+function go(){const h=location.hash.slice(1),r=role();if(r&&TABS[r].some(t=>t[0]===h))tab=h;page=0;q='';render()}
+addEventListener('hashchange',go);
+
+/* ---------- events ---------- */
+$('#view').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value.trim().toLowerCase();page=0;render()}});
+$('#view').addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='fil'){fil=t.value;page=0;render()}else if(t.id==='srF'){srF=t.value;page=0;render()}else if(t.id==='audF'){audF=t.value;page=0;render()}
+ else if(t.id==='blk'){blkSel=t.value;q='';page=0;audit('Viewed block residents','Block '+blkNo(blkSel),'');render()}
+ else if(d.as){reassign(S.srs.find(s=>s.id===d.as),t.value);render()}
+ else if(d.rate&&t.value){closeSR(S.srs.find(s=>s.id===d.rate),+t.value);toast('Thank you! Request closed.');render()}});
+$('#view').addEventListener('submit',e=>{if(e.target.id==='srForm'){e.preventDefault();const d=$('#srDesc').value.trim();if(!d)return;const s=newSR(S.user.id,$('#srTrade').value,d);toast(s.id+' logged and assigned');render()}});
+$('#view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.role){S.pick=d.role;render()}
+ else if(d.login){const [r,id]=d.login.split('|');S.user={r,id};tab=TABS[r][0][0];page=0;q='';audit('Signed in to dashboard','',ROLE_NAME[r]);location.hash=tab;render()}
+ else if(d.wa){const [r,id]=d.wa.split('|');setChat(r,id);$('#aside').classList.add('open');$('#who').focus()}
+ else if(d.rep)runReport(d.rep,d.f);
+ else if(d.adv){advicePDF(S.payments.find(p=>p.pas===d.adv))}
+ else if(d.inv)invoicePDF(flat(d.inv));
+ else if(d.off){pay(d.off,'Cheque (office)','office');toast(d.off+' marked paid · payment advice sent on WhatsApp');render()}
+ else if(d.pg){page+=+d.pg;render()}
+ else if(d.sr){const s=S.srs.find(s=>s.id===d.sr);setSR(s,s.st+1,U().name);render()}
+ else if(d.ts){const [id,st]=d.ts.split('|');setSR(S.srs.find(s=>s.id===id),+st,U().name);toast(id+' updated · resident notified on WhatsApp');render()}
+ else if(d.os){const [id,st]=d.os.split('|');setOrder(S.orders.find(o=>o.id===id),+st);toast(id+' updated · resident notified');render()}
+ else if(d.vt){const v=VENDORS[+d.vt];v.open=!v.open;audit(v.open?'Opened vendor catalogue':'Closed vendor catalogue',v.n,'');feed('sys','VENDOR',null,`${v.n} catalogue ${v.open?'opened':'closed'} by office`);render()}
+ else if(d.it){const it=VENDORS[+U().v].items[+d.it];it[2]=it[2]?0:1;render()}
+ else if(d.ver){flat(d.ver).ver=true;audit('Verified resident',d.ver,'');render()}
+ else if(d.reo){reopenSR(S.srs.find(s=>s.id===d.reo));render()}
+ else if(d.buy){const [vi,i]=d.buy.split('|').map(Number),it=VENDORS[vi].items[i],o=newOrder(S.user.id,vi,it[0],it[1],'Home delivery');o.chat=1;queueOrder(o);toast(o.id+' placed with '+VENDORS[vi].n);render()}
+ else if(b.id==='payNow'){b.disabled=true;b.textContent='Confirming UPI payment…';setTimeout(()=>{const p=pay(S.user.id,'UPI');if(p)toast('Paid '+inr(p.amt)+' · payment advice '+p.pas);render()},1500)}
+ else if(b.id==='remind'){const n=S.flats.filter(x=>!x.paid).length;audit('Sent payment reminder','Q4 maintenance',num(n)+' unpaid flats');feed('sys','REMIND',null,`WhatsApp reminder sent to ${num(n)} unpaid flats`);toast(`Reminder queued on WhatsApp for ${num(n)} unpaid flats`);render()}});
+$('#outBtn').addEventListener('click',()=>{if(S.user)audit('Signed out','',ROLE_NAME[role()]);S.user=null;S.pick=null;history.replaceState(null,'',' ');render()});
+$('#simBtn').addEventListener('click',()=>{S.sim=!S.sim;syncSim();snap()});
+function syncSim(){const b=$('#simBtn');b.classList.toggle('on',S.sim);b.setAttribute('aria-pressed',S.sim);b.textContent='Simulation: '+(S.sim?'on':'off');$('#dot').classList.toggle('off',!S.sim)}
+$('#phoneBtn').addEventListener('click',()=>{const a=$('#aside');a.classList.toggle('open');if(innerWidth>=1240)$('#cmsg').focus()});
+
+/* ---------- WhatsApp ---------- */
+const MENU=[['Order from vendors','vend'],['Maintenance invoice','inv'],['Service request','srv']];
+const BRMENU=[['Block residents','b_res'],['Block maintenance','b_mnt'],['Block service requests','b_sr'],['Block reports','b_rep'],['My flat services','rmenu']];
+const ECMENU=[['Township summary','e_sum'],['Maintenance collection','e_mnt'],['Service requests','e_sr'],['Reports','e_rep'],['Audit log','e_aud']];
+const me=()=>acct(S.chat.r,S.chat.id),fn1=n=>esc(n.split(' ')[0]);
+function notify(fid,html,btns){if(S.chat.flat===fid&&(S.chat.r==='resident'||S.chat.r==='br'))chatSay(html,btns)}
+function techNotify(tid,html,btns){if(S.chat.r==='tech'&&S.chat.id===tid)chatSay(html,btns)}
+function waAudit(a,ref,det){audit(a,ref,det,me().name,S.chat.r)}
+function chatSay(html,btns){S.chat.msgs.push({html,btns:btns||null});S.chat.msgs.forEach((m,i)=>{if(i<S.chat.msgs.length-1&&m.btns)m.used=1});drawChat()}
+function chatMe(text){S.chat.msgs.push({me:1,html:esc(text)});drawChat()}
+let typing=0;function later(fn,ms=700){typing++;drawChat();setTimeout(()=>{typing--;fn();render()},ms)}
+function drawChat(){const m=$('#msgs');m.innerHTML=S.chat.msgs.map(x=>`<div class="m ${x.me?'mine':''}">${x.html}${x.btns?`<div class="btns">${x.btns.map(([l,a])=>`<button data-a="${esc(a)}" ${x.used?'disabled':''}>${esc(l)}</button>`).join('')}</div>`:''}</div>`).join('')+(typing?'<div class="m typing"><i></i><i></i><i></i></div>':'');m.scrollTop=m.scrollHeight}
+function queueOrder(o){[[5,1],[10,2],[16,3],[24,4]].forEach(([s,st])=>S.jobs.push({at:Date.now()+s*1000,k:'or',id:o.id,st}))}
+function techBtns(){const u=me(),j=S.srs.filter(s=>s.tech===u.id&&s.st>=1&&s.st<3);return[j.slice(0,6).map(s=>[`${s.id} · ${s.flat} · ${SRST[s.st]}`,'t_job|'+s.id]).concat([['My summary','t_sum']]),j.length]}
+function greet(){const u=me(),r=S.chat.r;if(!S.chat.signed){S.chat.signed=1;waAudit('Signed in on WhatsApp','',ROLE_NAME[r])}
+ if(r==='resident'){const x=flat(u.id);return chatSay(`Namaste ${fn1(x.name)} 🙏 Welcome to Rain Tree Park.<small>✓ Verified · Flat ${x.id} · ${x.type}</small>How can we help today?`,MENU)}
+ if(r==='br')return chatSay(`Namaste ${fn1(u.name)} 🙏<small>✓ Verified · Block ${blkNo(u.b)} representative · lives in ${u.flat}</small>What would you like to see? Vendor orders are never shared.`,BRMENU);
+ if(r==='tech'){const [b,n]=techBtns();return chatSay(`Hello ${fn1(u.name)} 👷<small>✓ Verified · ${u.trade} · service team</small>You have <b>${n}</b> open job${n===1?'':'s'}. Pick one to update.`,b)}
+ return chatSay(`Namaste ${fn1(u.name)} 🙏<small>✓ Verified · ${u.sub}, Executive Committee</small>View-only access to township records. Vendor orders are never shared.`,ECMENU)}
+function lines(arr,n,more){return arr.slice(0,n).join('<br>')+(arr.length>n?`<small>…and ${arr.length-n} more${more?' in the '+more:''}</small>`:'')}
+function act(a,label){const prev=[...S.chat.msgs].reverse().find(m=>m.btns)?.btns;if(label)chatMe(label);const [k,v,w]=a.split('|'),u=me(),x=S.chat.flat?flat(S.chat.flat):null,cr=S.chat.r;
+ if(k==='menu')later(greet);
+ else if(k==='rep'){runReport(v,w,{who:u.name,r:cr,sc:cr==='br'?u.b:null});later(()=>chatSay(`📄 ${REPORTS[v][0]}${cr==='br'?' · Block '+blkNo(u.b):''} sent as ${w==='x'?'an Excel file':'a PDF'}.`,prev))}
+ /* resident services (residents, and block reps for their own flat) */
+ else if(k==='rmenu')later(()=>chatSay(`Services for your flat ${x.id}`,MENU));
+ else if(k==='vend')later(()=>chatSay('Choose a vendor',VENDORS.map((v,i)=>[v.n+(v.open?'':' · closed'),'vn|'+i])));
+ else if(k==='vn'){const vd=VENDORS[+v];later(()=>vd.open?chatSay(`<b>${vd.n}</b> · today’s menu`,vd.items.map((it,i)=>[it[0]+' · '+inr(it[1])+(it[2]?'':' · sold out'),it[2]?'it|'+v+'|'+i:'vn|'+v])):chatSay(`${vd.n} is closed right now. Selling hours: ${vd.h}.`,MENU))}
+ else if(k==='it')later(()=>chatSay(`${esc(VENDORS[+v].items[+w][0])} · <b>${inr(VENDORS[+v].items[+w][1])}</b><br>Delivery or pick-up?`,[['Home delivery · pay by UPI','dl|'+v+'|'+w+'|Home delivery'],['Pick up · pay by UPI','dl|'+v+'|'+w+'|Pick up']]));
+ else if(k==='dl'){const vd=VENDORS[+v],it=vd.items[+w];later(()=>{const o=newOrder(x.id,+v,it[0],it[1],a.split('|')[3]);o.chat=1;queueOrder(o)},900)}
+ else if(k==='inv')later(()=>x.paid?chatSay(`No dues for ${QTR}. 🎉<small>Paid ${dt(x.pt)} · ${x.pas}</small>`,[['Download payment advice (PDF)','adv|'+x.pas],['Main menu','menu']]):chatSay(`🧾 Maintenance invoice <span class="id">INV-Q4-${x.id}</span><small>${QTR} · due ${DUE}</small><b style="font-size:19px">${inr(x.amt)}</b>`,[['Pay now by UPI','pay'],['View invoice PDF','ipdf']]));
+ else if(k==='ipdf'){invoicePDF(x);later(()=>chatSay('Here is your invoice PDF. Ready to pay?',[['Pay now by UPI','pay'],['Main menu','menu']]))}
+ else if(k==='pay')later(()=>{chatSay('🔒 Secure UPI payment link sent<small>Confirming payment…</small>');later(()=>{const p=pay(x.id,'UPI');if(p)toast(`${x.id} paid ${inr(p.amt)} · office dashboard updated`)},1800)});
+ else if(k==='adv')advicePDF(S.payments.find(p=>p.pas===v));
+ else if(k==='srv')later(()=>chatSay('Which service do you need?',TRADES.map(t=>[t,'tr|'+t])));
+ else if(k==='tr')later(()=>{S.chat.trade=v;chatSay(`Please describe the ${v.toLowerCase()} problem, or pick one. A photo helps.`,DESCS[v].map(d=>[d,'ds|'+d]))});
+ else if(k==='ds')logSR(v);
+ else if(k==='ok'){const s=S.srs.find(s=>s.id===v);if(w==='y')later(()=>chatSay('Please rate the service',[5,4,3,2,1].map(n=>['★'.repeat(n),'rt|'+v+'|'+n])));else later(()=>reopenSR(s))}
+ else if(k==='rt')later(()=>closeSR(S.srs.find(s=>s.id===v),+w));
+ /* block representative */
+ else if(k==='b_res')later(()=>{const f=S.flats.filter(y=>y.b===u.b);waAudit('Viewed block residents','Block '+blkNo(u.b),f.length+' apartments');chatSay(`<b>Block ${blkNo(u.b)} residents</b><small>${f.length} apartments · ${num(f.reduce((a,y)=>a+y.mem,0))} residents · ${f.filter(y=>y.ver).length} verified</small>`+lines(f.map(y=>`${y.id} · ${esc(y.name)} · ${y.type}`),8,'directory'),[['Look up a flat','b_find'],['Full directory (PDF)','rep|dues|p'],['Main menu','menu']])});
+ else if(k==='b_find'){S.chat.expect='flat';later(()=>chatSay(`Type a flat number in Block ${blkNo(u.b)}, for example ${u.flat}.`))}
+ else if(k==='b_mnt')later(()=>{const st=blockStats().find(y=>y.b===u.b),due=S.flats.filter(y=>y.b===u.b&&!y.paid);waAudit('Viewed block maintenance','Block '+blkNo(u.b),'');chatSay(`<b>Block ${blkNo(u.b)} · Q4 maintenance</b><small>${(st.col/st.billed*100).toFixed(1)}% paid · ${big(st.col)} of ${big(st.billed)} · ${due.length} flats due</small>`+lines(due.map(y=>`${y.id} · ${esc(y.name)} · ${inr(y.amt)} due`),8,'due list'),[['Due list (PDF)','rep|dues|p'],['Payments (Excel)','rep|pays|x'],['Main menu','menu']])});
+ else if(k==='b_sr')later(()=>{const r=S.srs.filter(y=>y.b===u.b&&y.st<4);waAudit('Viewed block service requests','Block '+blkNo(u.b),'');chatSay(`<b>Block ${blkNo(u.b)} · ${r.length} open service request${r.length===1?'':'s'}</b>`+(lines(r.map(y=>`${y.id} · ${y.flat} · ${y.trade} · ${SRST[y.st]} · ${esc(tech(y.tech)?.name||'')}`),8,'log')||'<small>Nothing open right now.</small>'),[['Service log (PDF)','rep|sr|p'],['Main menu','menu']])});
+ else if(k==='b_rep')later(()=>chatSay(`Block ${blkNo(u.b)} reports. Each is sent to you as a file.`,[['Dues (PDF)','rep|dues|p'],['Dues (Excel)','rep|dues|x'],['Payments ledger (PDF)','rep|pays|p'],['Service request log (PDF)','rep|sr|p'],['Main menu','menu']]));
+ /* service staff */
+ else if(k==='t_job')later(()=>{const s=S.srs.find(y=>y.id===v),y=flat(s.flat);chatSay(`<span class="id">${s.id}</span> · ${s.trade}<small>Flat ${y.id} · ${esc(y.name)} · ${mask(y.mob)}</small>${esc(s.desc)}<br>Status: <b>${SRST[s.st]}</b>`,s.st===1?[['Start work','t_start|'+s.id],['My jobs','menu']]:s.st===2?[['Mark complete + photo','t_done|'+s.id],['My jobs','menu']]:[['My jobs','menu']])});
+ else if(k==='t_start')later(()=>{setSR(S.srs.find(y=>y.id===v),2,u.name,'tech');chatSay('Status set to <b>In progress</b>. The resident has been told.',techBtns()[0])});
+ else if(k==='t_done')later(()=>chatSay('Attach a completion photo to finish the job.',[['📷 Attach photo','t_photo|'+v]]));
+ else if(k==='t_photo')later(()=>{setSR(S.srs.find(y=>y.id===v),3,u.name,'tech');chatSay('Completion recorded with photo. Waiting for the resident to confirm.',techBtns()[0])});
+ else if(k==='t_sum')later(()=>{const j=S.srs.filter(y=>y.tech===u.id),rt=j.filter(y=>y.rate);chatSay(`<b>Your summary</b><br>Assigned: ${j.filter(y=>y.st===1).length} · In progress: ${j.filter(y=>y.st===2).length}<br>Awaiting resident: ${j.filter(y=>y.st===3).length} · Closed: ${j.filter(y=>y.st===4).length}<br>Average rating: ${rt.length?(rt.reduce((a,y)=>a+y.rate,0)/rt.length).toFixed(1)+' ★':'—'}`,[['My jobs','menu']])});
+ /* executive committee */
+ else if(k==='e_sum')later(()=>{const t=stats();waAudit('Viewed township summary','','');chatSay(`<b>Township summary · ${QTR}</b><br>Collected: <b>${t.pct.toFixed(1)}%</b> (${big(t.col)} of ${big(t.billed)})<br>Paid today: ${num(t.tp)} flats · ${inr(t.ta)}<br>Outstanding: ${big(t.billed-t.col)} · ${num(t.n-t.paid)} flats<br>Open service requests: ${t.open}<br>Registered residents: ${num(t.res)}`,ECMENU)});
+ else if(k==='e_mnt')later(()=>{const bs=blockStats().sort((a,b)=>a.col/a.billed-b.col/b.billed);waAudit('Viewed maintenance collection','All blocks','');chatSay(`<b>Lowest collection, 5 of 37 blocks</b><br>`+bs.slice(0,5).map(b=>`Block ${blkNo(b.b)} · ${(b.col/b.billed*100).toFixed(0)}% · ${b.n-b.paid} due · ${esc(b.br)}`).join('<br>'),[['Block-wise collection (Excel)','rep|block|x'],['Apartment-wise dues (PDF)','rep|dues|p'],['Main menu','menu']])});
+ else if(k==='e_sr')later(()=>{const c=SRST.map((_,i)=>S.srs.filter(y=>y.st===i).length),rt=S.srs.filter(y=>y.rate);waAudit('Viewed service requests','All blocks','');chatSay(`<b>Service requests</b><br>`+SRST.map((n,i)=>`${n}: ${c[i]}`).join(' · ')+`<br>Average rating: ${(rt.reduce((a,y)=>a+y.rate,0)/rt.length).toFixed(1)} ★`,[['Service request log (PDF)','rep|sr|p'],['Technician performance (PDF)','rep|techs|p'],['Main menu','menu']])});
+ else if(k==='e_rep')later(()=>chatSay('Reports. Each is sent to you as a file.',[['Quarter summary (PDF)','rep|sum|p'],['Block-wise collection (Excel)','rep|block|x'],['Payments ledger (Excel)','rep|pays|x'],['Service request log (PDF)','rep|sr|p'],['Technician performance (PDF)','rep|techs|p'],['Main menu','menu']]));
+ else if(k==='e_aud')later(()=>{waAudit('Viewed audit log','','');chatSay(`<b>Audit log · latest entries</b><small>${num(S.audit.length)} actions recorded · vendor orders are never logged here</small>`+S.audit.slice(0,8).map(e=>`${hm(e.t)} · ${esc(e.who)} (${ROLE_NAME[e.role]}) · ${esc(e.act)}${e.ref?' · '+esc(e.ref):''}`).join('<br>'),[['Full audit log (PDF)','rep|audit|p'],['Full audit log (Excel)','rep|audit|x'],['Main menu','menu']])});
+ render()}
+function brFlat(t){const u=me(),y=flat(t.toUpperCase().replace(/\s+/g,''));S.chat.expect=null;
+ later(()=>{if(!y)return chatSay('No flat found with that number. Try again from the menu.',BRMENU);if(y.b!==u.b){waAudit('Blocked lookup outside block',y.id,'Block '+blkNo(u.b)+' representative');return chatSay(`You can view Block ${blkNo(u.b)} flats only.`,BRMENU)}
+  waAudit('Viewed resident record',y.id,'');const r=S.srs.filter(z=>z.flat===y.id&&z.st<4);chatSay(`<b>${y.id} · ${esc(y.name)}</b><small>${y.type} · ${mask(y.mob)} · ${y.mem} member${y.mem>1?'s':''} · ${y.ver?'verified':'verification pending'}</small>Q4 maintenance: ${y.paid?'paid '+dt(y.pt)+' · '+y.pas:inr(y.amt)+' due'}<br>Open service requests: ${r.length?r.map(z=>z.id+' ('+SRST[z.st]+')').join(', '):'none'}`,BRMENU)})}
+function logSR(desc){later(()=>{const s=newSR(S.chat.flat,S.chat.trade||'Carpenter',desc);s.chat=1;[[8,2],[16,3]].forEach(([t,st])=>S.jobs.push({at:Date.now()+t*1000,k:'sr',id:s.id,st}))},900)}
+function runJobs(){const n=Date.now();S.jobs=S.jobs.filter(j=>{if(j.at>n)return true;
+ if(j.k==='or'){const o=S.orders.find(o=>o.id===j.id);if(!o||o.st>=j.st||o.st===5)return false;if(isMe('vendor','V'+o.v))return false;if(o.st===j.st-1)setOrder(o,j.st);else return true}
+ if(j.k==='sr'){const s=S.srs.find(s=>s.id===j.id);if(!s||s.st>=j.st)return false;if(isMe('tech',s.tech))return false;if(s.st===j.st-1)setSR(s,j.st);else return true}
+ return false})}
+$('#msgs').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.textContent)});
+$('#cin').addEventListener('submit',e=>{e.preventDefault();const i=$('#cmsg'),t=i.value.trim();if(!t)return;i.value='';const last=S.chat.msgs.at(-1);
+ if(/^(hi|hello|hey|namaste|menu)\b/i.test(t)){S.chat.expect=null;act('menu',t)}
+ else if(S.chat.expect==='flat'){chatMe(t);brFlat(t)}
+ else if(S.chat.flat&&last&&!last.me&&/describe the/.test(last.html)){chatMe(t);logSR(t)}
+ else{chatMe(t);later(()=>chatSay('Please type Hi to see your menu.'))}});
+const GROUPS=[['resident','Residents (10 demo of 1,742)'],['br','Block representatives (37)'],['tech','Service staff (10)'],['ec','Executive Committee (7)']];
+function fillWho(){$('#who').innerHTML=GROUPS.map(([r,l])=>`<optgroup label="${l}">${S.acc[r].map(a=>`<option value="${r}|${a.id}">${r==='resident'?a.id+' · ':r==='br'?'Block '+blkNo(a.b)+' · ':''}${esc(a.name)}${r==='tech'?' · '+a.trade:r==='ec'?' · '+a.sub:''}</option>`).join('')}</optgroup>`).join('');$('#who').value=S.chat.r+'|'+S.chat.id}
+function setChat(r,id){const a=acct(r,id);S.chat={r,id,flat:r==='resident'?id:r==='br'?a.flat:null,msgs:[]};fillWho();intro()}
+$('#who').addEventListener('change',e=>{const [r,id]=e.target.value.split('|');setChat(r,id)});
+$('#clr').addEventListener('click',()=>setChat(S.chat.r,S.chat.id));
+function intro(){if(!S.chat.msgs.length){const u=me();S.chat.msgs.push({html:`<small>${esc(u.name)} · ${ROLE_NAME[S.chat.r]}. Messages to Rain Tree Park’s verified number. Type <b>Hi</b> to begin.</small>`})}drawChat();snap()}
+
+/* ---------- loop ---------- */
+let last=0;
+function loop(){const now=Date.now();runJobs();if(S.sim&&now-last>2200+R()*1800){last=now;simTick()}
+ const ae=document.activeElement,busy=ae&&ae.closest&&ae.closest('#view')&&(ae.tagName==='SELECT'||(ae.tagName==='INPUT'&&ae.id!=='q'));
+ if(!busy&&S.user&&(tab==='overview'||tab==='audit'||Object.values(fresh).some(t=>now-t<1500)))render();
+ $('#clock').textContent='Live · '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'})}
+function snap(){try{window.claude?.hot?.snapshot?.(()=>({S}))}catch(e){}}
+function start(d){S=d&&d.S&&d.S.v===4?d.S:build();fillWho();syncSim();go();intro();setInterval(loop,1000)}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>
